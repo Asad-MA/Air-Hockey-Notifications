@@ -1,7 +1,7 @@
 import { createClient } from 'redis';
 
 // Create and configure Redis client
-const client = createClient({
+const redisClient = createClient({
     username: 'default',
     password: 'kewM6kZ2drUhN5QAw3GI6wOtFfeaCj2j',
     socket: {
@@ -10,13 +10,13 @@ const client = createClient({
     }
 });
 
-client.on('error', (err) => console.log('Redis Client Error', err));
+redisClient.on('error', (err) => console.log('Redis Client Error', err));
 
 // Connect Redis client
 async function connectRedis() {
-    await client.connect();
+    await redisClient.connect();
     console.log('Connected to Redis');
 }
 
 // Export the client and connection function
-export { client, connectRedis };
+export { redisClient, connectRedis };
