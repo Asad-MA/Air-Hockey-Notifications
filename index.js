@@ -3,6 +3,11 @@ import WebSocket, { WebSocketServer } from 'ws';
 import {redisClient, connectRedis } from './config/redis-connection.js';
 import {notificationService} from './services/NotificationSubService.js';
 
+import { verifyToken } from './middleware/verify-token.js';
+import cookie from 'cookie';
+import Database from './config/db.js';
+
+
 // WebSocket server setup
 const wss = new WebSocketServer({ port: 3005 });
 const clients = new Map(); // userId -> ws
@@ -10,32 +15,43 @@ const clients = new Map(); // userId -> ws
 await connectRedis();
 
 // Handle WebSocket connections
-wss.on('connection', async (ws) => {
+wss.on('connection', async (ws , req) => {
     let userId = null;
 
-    ws.on('message', async (msg) => {
-        try {
-            const parsed = JSON.parse(msg);
+    // console.log(req.headers.cookie);
 
-            if (parsed.type === 'register' && parsed.userId) {
-                userId = parsed.userId;
-                clients.set(userId, ws);
-                console.log(`User ${userId} connected`);
-
-                // Deliver offline notifications
-                const missed = await notificationService.fetchOffline(userId);
-                for (const notification of missed) {
-                    if (ws.readyState === ws.OPEN) {
-                        ws.send(JSON.stringify(notification));
-                    }
-                }
-                if (missed.length) {
-                    console.log(`Delivered ${missed.length} missed notifications to ${userId}`);
-                }
-            }
-        } catch (err) {
-            console.error('Failed to parse message:', err);
+    try {
+        const cookies = cookie.parse(req.headers.cookie || '');
+        const token = cookies.token;
+    
+        if (!token) {
+          ws.close(4000, 'Missing auth token');
+          return;
         }
+    
+        const decoded = await verifyToken(token) // 🔐 Use your actual secret here
+        console.log(decoded);
+        userId = decoded.email; // Or .userId if that’s in your payload
+        clients.set(userId, ws);
+        console.log(`Authenticated: ${userId}`);
+        // Deliver offline notifications
+        const missed = await notificationService.fetchOffline(userId);
+        for (const notification of missed) {
+            if (ws.readyState === ws.OPEN) {
+                ws.send(JSON.stringify(notification));
+            }
+        }
+        if (missed.length) {
+            console.log(`Delivered ${missed.length} missed notifications to ${userId}`);
+        }
+      } catch (err) {
+        console.error('Authentication failed:', err.message);
+        ws.close(4001, 'Invalid token');
+      }
+
+
+    ws.on('message', async (msg) => {
+      
     });
 
     ws.on('close', () => {
