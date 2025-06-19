@@ -86,16 +86,22 @@ wss.on('connection', async (ws, req) => {
             );
 
             // PART 1: Send current online friends to this user
-            // const pipeline = redisClient.multi();
-            // friendIds.forEach(fid => pipeline.exists(`user:online:${fid}`));
-            // const redisResults = await pipeline.exec();
+            const pipeline = redisClient.multi();
+            friendIds.forEach(fid => pipeline.exists(`user:online:${fid}`));
+            const redisResults = await pipeline.exec();
 
-            // const onlineFriendIds = friendIds.filter((fid, i) => redisResults[i] == 1);
+            const onlineFriendIds = friendIds.filter((fid, i) => redisResults[i] == 1);
+            console.log(`Online friends for ${userId}: ${JSON.stringify(onlineFriendIds)}`);
+            let initialOnlineFriends = []
+            // onlineFriendIds.forEach(async fid => {
+                 initialOnlineFriends = await User.find({ _id: { $in: onlineFriendIds } }).select('displayName avatar email');
+                 ws.send(JSON.stringify({
+                type: 'initialOnlineFriends',
+                onlineFriends: initialOnlineFriends
+            }));
+            // })
 
-            // ws.send(JSON.stringify({
-            //     type: 'initialOnlineFriends',
-            //     online: onlineFriendIds
-            // }));
+            
 
             // PART 2: Notify all online friends that this user is online
             const friendUsers = await User.find({ _id: { $in: friendIds } })
