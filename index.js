@@ -172,6 +172,7 @@ wss.on('connection', async (ws, req) => {
 });
 
 // Start server
-server.listen(3005, () => {
+const PORT = Number(process.env.NOTIFICATIONS_PORT) || 3005;
+server.listen(PORT, () => {
     console.log('🧩 WebSocket server (notifications + status) running at ws://localhost:3005');
 });
